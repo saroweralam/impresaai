@@ -1,0 +1,7 @@
+Fonts in this folder (woff2, Latin and Latin Extended subsets, downloaded once from Google Fonts on 2026-12-20):
+
+- DM Serif Display, by Colophon Foundry, Frank Grießhammer. Licensed under the SIL Open Font License 1.1.
+- Inter, by Rasmus Andersson (The Inter Project Authors). Licensed under the SIL Open Font License 1.1.
+
+SIL Open Font License 1.1: https://openfontlicense.org
+The fonts are served from our own pages so that visitors' browsers never contact Google's servers.
