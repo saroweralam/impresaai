@@ -1000,7 +1000,7 @@ footer a{color:#fff}
   const engine = FaqEngine.createFaqEngine(data);
   const byId = {}; data.faqs.forEach(f => { byId[f.id] = f; });
   const $ = id => document.getElementById(id);
-  const SEND_URL = "__SEND_URL__"; // address of our Google script, see mailer
+  const SEND_URL = "https://script.google.com/macros/s/AKfycbwzHDLYslZ2Yf5u4yLSI7Rihkm9vuny11gbz4J9dFqVlr-NwY7Jn1sZBObdS6-2OKYpnA/exec"; // address of our Google script, see mailer
 
   const EN = {
     nav0:"Services", nav5:"Bookings", nav6:"Pricing", nav1:"Demo", nav2:"How it works", nav3:"Privacy", nav4:"Contact",
