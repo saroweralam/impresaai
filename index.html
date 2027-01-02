@@ -196,6 +196,7 @@ form.card fieldset{border:0;margin:0;padding:0;display:grid;gap:4px}form.card le
 form.card .pick{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:400;font-size:16px}
 form.card .pick input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--fill);flex:none}
 .err{color:light-dark(#a32014,#ffb4a8);font-weight:600;margin:0}.err:empty{display:none}
+.ok{color:light-dark(#17663a,#8fe0b0);font-weight:600;margin:0}.ok:empty{display:none}.hp{position:absolute!important;left:-9999px;width:1px!important;height:1px!important;min-height:0!important;opacity:0}#c-send{background:var(--wa);color:#fff}#c-send[disabled]{opacity:.6;cursor:default}
 .small{font-size:13.5px;color:var(--muted)}
 
 footer{background:var(--red2);color:#fff;padding:32px max(5vw,16px)}
@@ -400,12 +401,13 @@ footer a{color:#fff}
     </fieldset>
     <label><span data-i="l7">Telefono o email per ricontattarti</span><input id="c-reach" maxlength="120" required></label>
     <label><span data-i="l4">Messaggio</span><textarea id="c-msg" maxlength="600" placeholder="Es. vorremmo un nuovo sito e più visibilità su Google"></textarea></label>
+    <input id="c-website" class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p class="err" id="c-err" role="alert"></p>
+    <p class="ok" id="c-ok" role="status"></p>
     <div class="send">
-      <button class="btn wa" type="submit" data-i="sendwa">Invia su WhatsApp</button>
-      <button class="btn mail" type="button" id="c-mail" data-i="sendmail">Invia per email</button>
+      <button class="btn" type="submit" id="c-send" data-i="sendform">Invia</button>
     </div>
-    <p class="small"><span data-i="formnote">Si apre WhatsApp o la tua email con il messaggio già scritto: controllalo e premi invia. Questo sito non salva niente.</span> <a href="privacy.html" data-i="privpol">Informativa privacy</a></p>
+    <p class="small"><span data-i="formnote">Il messaggio arriva direttamente alla nostra email. Usiamo i tuoi dati solo per risponderti.</span> <a href="privacy.html" data-i="privpol">Informativa privacy</a></p>
   </form>
 </div></section>
 
@@ -998,7 +1000,7 @@ footer a{color:#fff}
   const engine = FaqEngine.createFaqEngine(data);
   const byId = {}; data.faqs.forEach(f => { byId[f.id] = f; });
   const $ = id => document.getElementById(id);
-  const WA = "393532152597";
+  const SEND_URL = "__SEND_URL__"; // address of our Google script, see mailer
 
   const EN = {
     nav0:"Services", nav5:"Bookings", nav6:"Pricing", nav1:"Demo", nav2:"How it works", nav3:"Privacy", nav4:"Contact",
@@ -1042,7 +1044,7 @@ footer a{color:#fff}
     wago:"Message us", zona:"Area", zonav:"Rome, Italy",
     l1:"Venue name", l2:"Your name", l3:"Type of venue", l4:"Message",
     o1:"Restaurant", o2:"Pizzeria", o3:"Bar", o4:"Café", o5:"Other",
-    sendwa:"Send on WhatsApp", formnote:"WhatsApp or your email app opens with the message already written: check it and press send. This website stores nothing.", sendmail:"Send by email", l5:"Area or neighbourhood", l6:"What do you need?", l7:"Phone or email to reach you", n1:"AI assistant for customers", n2:"Website", n3:"Visibility on Google", n4:"Not sure yet",
+    sendform:"Send", formnote:"Your message goes straight to our email. We use your details only to reply to you.", l5:"Area or neighbourhood", l6:"What do you need?", l7:"Phone or email to reach you", n1:"AI assistant for customers", n2:"Website", n3:"Visibility on Google", n4:"Not sure yet",
     privpol:"Privacy notice",
     brand:"ImpresaAI · Digital Growth & AI Automation",
     nav7:"Roadmap",
@@ -1190,35 +1192,39 @@ footer a{color:#fff}
   });
   const need = ["c-name", "c-person", "c-reach"];
   $("lead").noValidate = true;
-  // Builds the message; returns null and says what is missing when a required field is empty.
-  function message() {
+  // Checks the form; returns null and says what is missing when a required field is empty.
+  function fields() {
     const v = id => $(id).value.trim(), en = lang === "en";
     const missing = need.filter(id => !v(id));
     need.forEach(id => $(id).setAttribute("aria-invalid", String(missing.includes(id))));
     $("c-err").textContent = missing.length ? (en ? "Please fill in: " : "Compila: ") + missing.map(id => $(id).closest("label").querySelector("span").textContent.toLowerCase()).join(", ") + "." : "";
     if (missing.length) { $(missing[0]).focus(); return null; }
-    const picks = [...document.querySelectorAll("#lead input[name=need]:checked")].map(c => c.nextElementSibling.textContent);
-    return [en ? "Hello, I'd like information about ImpresaAI." : "Buongiorno, vorrei informazioni su ImpresaAI.",
-      (en ? "Business: " : "Attività: ") + v("c-name"),
-      (en ? "Type: " : "Tipo: ") + $("c-type").selectedOptions[0].textContent,
-      v("c-zone") && (en ? "Area: " : "Zona: ") + v("c-zone"),
-      picks.length && (en ? "Needs: " : "Mi serve: ") + picks.join(", "),
-      (en ? "Name: " : "Nome: ") + v("c-person"),
-      (en ? "Contact: " : "Contatto: ") + v("c-reach"),
-      v("c-msg")].filter(Boolean).join("\n");
+    return { business: v("c-name"), person: v("c-person"), type: $("c-type").value, zone: v("c-zone"),
+      needs: [...document.querySelectorAll("#lead input[name=need]:checked")].map(c => c.nextElementSibling.textContent).join(", "),
+      reach: v("c-reach"), message: v("c-msg"), website: $("c-website").value };
   }
-  function go(href, blank) {
-    const a = document.createElement("a"); a.href = href;
-    if (blank) { a.target = "_blank"; a.rel = "noopener"; }
-    document.body.appendChild(a); a.click(); a.remove();
-  }
-  $("lead").addEventListener("submit", e => {
-    e.preventDefault(); const m = message();
-    if (m) go("https://wa.me/" + WA + "?text=" + encodeURIComponent(m), true);
-  });
-  $("c-mail").addEventListener("click", () => {
-    const m = message();
-    if (m) go("mailto:impresaai.info@gmail.com?subject=" + encodeURIComponent((lang === "en" ? "Request from " : "Richiesta da ") + $("c-name").value.trim()) + "&body=" + encodeURIComponent(m.replace(/\n/g, "\r\n")), false);
+  // Sends the form to our own small Google script, which mails it to us. Nothing is stored here.
+  let sending = false;
+  $("lead").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (sending) return;
+    $("c-ok").textContent = "";
+    const data = fields(); if (!data) return;
+    const say = (it, en) => lang === "en" ? en : it, b = $("c-send");
+    sending = b.disabled = true; b.textContent = say("Invio in corso…", "Sending…");
+    let status = "error";
+    try {
+      // Plain text on purpose: the browser then needs no extra permission request.
+      const r = await fetch(SEND_URL, { method: "POST", body: JSON.stringify(data), signal: AbortSignal.timeout(25000) });
+      if (r.ok) status = (await r.json()).status;
+    } catch (_) { /* no connection or no answer: reported below */ }
+    sending = b.disabled = false; b.textContent = say(IT.sendform, EN.sendform);
+    if (status === "ok") {
+      $("lead").reset();
+      $("c-ok").textContent = say("Grazie! Il tuo messaggio è stato inviato. Ti rispondiamo appena possibile.", "Thank you! Your message has been sent. We will reply as soon as possible.");
+    } else {
+      $("c-err").textContent = say("Non siamo sicuri che il messaggio sia partito. Riprova tra poco o scrivi a impresaai.info@gmail.com.", "We are not sure your message was sent. Please try again shortly or write to impresaai.info@gmail.com.");
+    }
   });
   render();
 }
